@@ -5,7 +5,7 @@ name: Chụp dữ liệu theo lịch
 
 on:
   schedule:
-    - cron: "7 * * * *" # mỗi giờ, phút thứ 7 (GitHub có thể chạy trễ khi bận)
+    - cron: "23 * * * *" # mỗi giờ, phút thứ 23 (GitHub có thể chạy trễ hoặc bỏ lượt khi bận)
   workflow_dispatch:
   push:
     branches: [main]
