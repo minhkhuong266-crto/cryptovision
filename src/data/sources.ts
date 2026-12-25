@@ -38,12 +38,59 @@ export async function fetchTickers(): Promise<Map<string, Ticker>> {
   return new Map(j.map((t) => [t.symbol, { symbol: t.symbol, price: +t.lastPrice, chgPct: +t.priceChangePercent, quoteVol: +t.quoteVolume, high: +t.highPrice, low: +t.lowPrice }]));
 }
 
-export type Premium = { funding: number | null; mark: number | null; nextFunding: number | null };
+/** index: giá chỉ số – trung bình giá giao ngay trên nhiều sàn, Binance dùng để tính funding. */
+export type Premium = { funding: number | null; mark: number | null; index: number | null; nextFunding: number | null };
 
 export async function fetchPremium(): Promise<Map<string, Premium>> {
-  type P = { symbol: string; markPrice: string; lastFundingRate: string; nextFundingTime: number };
+  type P = { symbol: string; markPrice: string; indexPrice: string; lastFundingRate: string; nextFundingTime: number };
   const j = await getJson<P[]>("Binance", `${FAPI}/fapi/v1/premiumIndex`);
-  return new Map(j.map((p) => [p.symbol, { funding: num(p.lastFundingRate), mark: num(p.markPrice), nextFunding: p.nextFundingTime || null }]));
+  return new Map(j.map((p) => [p.symbol, { funding: num(p.lastFundingRate), mark: num(p.markPrice), index: num(p.indexPrice) || null, nextFunding: p.nextFundingTime || null }]));
+}
+
+/* ------------------------------------------------------------------ Binance giao ngay */
+const SAPI = "https://api.binance.com";
+
+/** Giá giao ngay mới nhất của mọi cặp USDT (một lượt gọi, khoảng 160 KB) – cũng cho biết coin nào có giao ngay trên Binance. */
+export async function fetchSpotPrices(): Promise<Map<string, number>> {
+  const j = await getJson<{ symbol: string; price: string }[]>("Binance giao ngay", `${SAPI}/api/v3/ticker/price`);
+  const out = new Map<string, number>();
+  for (const t of j) if (t.symbol.endsWith("USDT") && +t.price > 0) out.set(t.symbol, +t.price);
+  return out;
+}
+
+/** Nến kèm khối lượng mua chủ động (taker buy) để tính CVD. market: future hay giao ngay. */
+export type FlowBar = { t: number; close: number; quote: number; takerBuyQuote: number };
+
+export async function fetchFlowKlines(symbol: string, market: "fut" | "spot", interval: "15m" | "1h" | "4h" = "1h", limit = 168): Promise<FlowBar[]> {
+  const url = market === "fut" ? `${FAPI}/fapi/v1/klines` : `${SAPI}/api/v3/klines`;
+  const j = await getJson<(string | number)[][]>(market === "fut" ? "Binance" : "Binance giao ngay", `${url}?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`);
+  return j.map((k) => ({ t: Number(k[0]), close: +k[4], quote: +k[7], takerBuyQuote: +k[10] }));
+}
+
+/** Nến giao ngay (dùng cho các chỉ báo chu kỳ dài hạn của Bitcoin). */
+export async function fetchSpotKlines(symbol: string, interval: "1d" | "1w", limit = 1000, endTime?: number): Promise<Bar[]> {
+  const j = await getJson<(string | number)[][]>("Binance giao ngay", `${SAPI}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}${endTime ? `&endTime=${endTime}` : ""}`);
+  return j.map((k) => [Number(k[0]), +k[1], +k[2], +k[3], +k[4], +k[5], +k[7]] as Bar);
+}
+
+export type DepthLevel = [price: number, qty: number];
+export type Depth = { bids: DepthLevel[]; asks: DepthLevel[]; market: "fut" | "spot" };
+
+/** Sổ lệnh: giao ngay trả tới 5.000 mức mỗi bên (phủ rộng hơn), future tối đa 1.000 mức. */
+export async function fetchDepth(symbol: string, market: "fut" | "spot"): Promise<Depth> {
+  const url = market === "fut" ? `${FAPI}/fapi/v1/depth?symbol=${encodeURIComponent(symbol)}&limit=1000` : `${SAPI}/api/v3/depth?symbol=${encodeURIComponent(symbol)}&limit=5000`;
+  const j = await getJson<{ bids: [string, string][]; asks: [string, string][] }>(market === "fut" ? "Binance" : "Binance giao ngay", url);
+  const conv = (rows: [string, string][]): DepthLevel[] => rows.map((r) => [+r[0], +r[1]]);
+  return { bids: conv(j.bids), asks: conv(j.asks), market };
+}
+
+export type BigTrade = { id: number; t: number; price: number; usd: number; buy: boolean };
+
+/** 1.000 lệnh khớp gần nhất của hợp đồng future (đã gộp theo lệnh chủ động). m = true nghĩa là bên bán chủ động. */
+export async function fetchAggTrades(symbol: string): Promise<BigTrade[]> {
+  type A = { a: number; p: string; q: string; T: number; m: boolean };
+  const j = await getJson<A[]>("Binance", `${FAPI}/fapi/v1/aggTrades?symbol=${encodeURIComponent(symbol)}&limit=1000`);
+  return j.map((a) => ({ id: a.a, t: a.T, price: +a.p, usd: +a.p * +a.q, buy: !a.m }));
 }
 
 export type Interval = "1h" | "4h" | "1d" | "1w";
@@ -181,9 +228,15 @@ export type WhaleSnapshot = {
   whales: Whale[];
   /** Tổng hợp theo coin: giá trị long, short và số ví mỗi phía. */
   byCoin: { coin: string; longUsd: number; shortUsd: number; longs: number; shorts: number }[];
+  /** Thay đổi vị thế đáng kể giữa các lần chụp, mới nhất trước (giữ 7 ngày). Ảnh chụp cũ chưa có trường này. */
+  changes?: WhaleChange[];
 };
+/** kind: mở mới, đóng hết, tăng thêm, giảm bớt, đảo chiều. usd là giá trị vị thế sau thay đổi, movedUsd là phần đã thay đổi. */
+export type WhaleChange = { t: number; since: number; address: string; name: string | null; coin: string; kind: "open" | "close" | "add" | "cut" | "flip"; side: "long" | "short"; usd: number; movedUsd: number };
 export type ProtocolRow = { name: string; slug: string; category: string | null; chains: string[]; fees24h: number | null; fees30d: number | null; fees1y: number | null; rev24h: number | null; rev30d: number | null; rev1y: number | null; chg30d: number | null };
-export type ProtocolSnapshot = { asOf: number; protocols: ProtocolRow[] };
+/** Phí và doanh thu gộp theo dự án mẹ (ví dụ Uniswap = V2 + V3 + V4) hoặc theo chuỗi – dùng để định giá so với vốn hóa token. */
+export type ProtocolGroup = { key: string; name: string; kind: "chain" | "protocol"; category: string | null; fees30d: number; rev30d: number; parts: number };
+export type ProtocolSnapshot = { asOf: number; protocols: ProtocolRow[]; groups?: ProtocolGroup[] };
 export type StableSnapshot = { asOf: number; series: [t: number, usd: number][] };
 
 const snapshot = <T>(name: string) => getJson<T>("Ảnh chụp dữ liệu", `${DATA_URL}/${name}.json`);

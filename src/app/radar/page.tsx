@@ -7,7 +7,8 @@ import clsx from "clsx";
 import { Card, Chg, CoinLink, DataTable, ErrorBox, Explain, GradePill, Loading, PageHeader, SignalBadge, type Column } from "@/components/ui";
 import { Sparkline } from "@/components/charts/Gauge";
 import { useRows, type LiveRow } from "@/data/market";
-import { changeClass, fmt, fmtAgo, fmtFunding, fmtPrice, fmtUsd, scoreColor } from "@/lib/format";
+import { LiveBasis, LiveChg, LivePrice, LiveSpot } from "@/components/live";
+import { changeClass, fmt, fmtAgo, fmtFunding, fmtUsd, scoreColor } from "@/lib/format";
 import { coinHref } from "@/lib/routes";
 import { useLocal } from "@/store/local";
 import { ClientOnly } from "@/lib/useMounted";
@@ -47,8 +48,10 @@ function RadarInner() {
       </button>
     ) },
     { key: "coin", label: "Coin", sortValue: (r) => r.base, render: (r) => <div><CoinLink base={r.base} name={r.name} /><div className="text-[11px] text-muted">{r.sector}{r.rank ? ` · hạng ${r.rank}` : ""}</div></div> },
-    { key: "price", label: "Giá (USD)", align: "right", sortValue: (r) => r.price, render: (r) => fmtPrice(r.price) },
-    { key: "d1", label: "24 giờ", align: "right", sortValue: (r) => r.chg24h, render: (r) => <Chg value={r.chg24h} /> },
+    { key: "price", label: "Giá future", align: "right", sortValue: (r) => r.price, render: (r) => <LivePrice symbol={r.symbol} fallback={r.price} className="font-semibold" /> },
+    { key: "spot", label: <Explain term="Giao ngay">Giá giao ngay</Explain>, align: "right", sortValue: (r) => r.spot, render: (r) => <LiveSpot row={r} /> },
+    { key: "basis", label: <Explain term="Chênh lệch future">Chênh future</Explain>, align: "right", sortValue: (r) => r.basis, render: (r) => <LiveBasis row={r} /> },
+    { key: "d1", label: "24 giờ", align: "right", sortValue: (r) => r.chg24h, render: (r) => <LiveChg symbol={r.symbol} fallback={r.chg24h} /> },
     { key: "d7", label: "7 ngày", align: "right", sortValue: (r) => r.f.chg7d, render: (r) => <Chg value={r.f.chg7d} digits={1} /> },
     { key: "d30", label: "30 ngày", align: "right", sortValue: (r) => r.f.chg30d, render: (r) => <Chg value={r.f.chg30d} digits={1} /> },
     { key: "score", label: <Explain term="Điểm" />, align: "right", sortValue: (r) => r.rating.score, render: (r) => <GradePill score={r.rating.score} grade={r.rating.grade} /> },

@@ -4,14 +4,18 @@ import { Card, PageHeader } from "@/components/ui";
 export const metadata: Metadata = { title: "Nguồn dữ liệu" };
 
 const SOURCES: { name: string; site: string; use: string; how: string }[] = [
-  { name: "Binance Futures", site: "binance.com", use: "Giá, nến, khối lượng, funding, vị thế mở, tỷ lệ long/short, mua bán chủ động của hợp đồng vĩnh cửu USDT", how: "Trình duyệt gọi trực tiếp" },
+  { name: "Binance Futures", site: "binance.com", use: "Giá, nến, khối lượng, funding, vị thế mở, tỷ lệ long/short, mua bán chủ động của hợp đồng vĩnh cửu USDT; sổ lệnh, lệnh khớp lớn và lệnh thanh lý", how: "Gọi trực tiếp; giá, nến cuối, lệnh lớn và thanh lý chạy qua luồng trực tiếp (WebSocket)" },
+  { name: "Binance Spot", site: "binance.com", use: "Giá giao ngay để so với future, sổ lệnh giao ngay, mua bán chủ động (CVD giao ngay), nến dài hạn của Bitcoin cho chỉ báo chu kỳ", how: "Gọi trực tiếp; giá chạy qua luồng trực tiếp (WebSocket)" },
   { name: "Bybit", site: "bybit.com", use: "Funding và vị thế mở để so sánh giữa các sàn", how: "Trình duyệt gọi trực tiếp" },
   { name: "OKX", site: "okx.com", use: "Funding và vị thế mở để so sánh giữa các sàn", how: "Trình duyệt gọi trực tiếp" },
-  { name: "Hyperliquid", site: "hyperliquid.xyz", use: "Funding, vị thế mở; bảng xếp hạng và vị thế đang mở của các ví lớn", how: "Trực tiếp (funding) và ảnh chụp mỗi giờ (ví lớn)" },
-  { name: "Deribit", site: "deribit.com", use: "DVOL – biến động kỳ vọng 30 ngày của Bitcoin", how: "Trình duyệt gọi trực tiếp" },
-  { name: "CoinGecko", site: "coingecko.com", use: "Vốn hóa toàn thị trường, độ thống trị BTC, tên coin, vốn hóa, khoảng cách tới đỉnh lịch sử", how: "Trình duyệt gọi trực tiếp" },
+  { name: "Hyperliquid", site: "hyperliquid.xyz", use: "Funding, vị thế mở; bảng xếp hạng, vị thế đang mở và thay đổi vị thế của các ví lớn; hồ sơ một ví bất kỳ (vị thế, đường tài sản, lệnh gần nhất)", how: "Trực tiếp (funding, hồ sơ ví) và ảnh chụp mỗi giờ (ví lớn)" },
+  { name: "Deribit", site: "deribit.com", use: "DVOL; toàn bộ bảng quyền chọn BTC/ETH (put/call, max pain, gamma, biến động kỳ vọng) và giá các hợp đồng có kỳ hạn", how: "Trình duyệt gọi trực tiếp" },
+  { name: "Coinbase", site: "coinbase.com", use: "Giá BTC/ETH theo USD để tính Coinbase premium", how: "Trình duyệt gọi trực tiếp" },
+  { name: "Upbit", site: "upbit.com", use: "Giá BTC và USDT theo won để tính Kimchi premium", how: "Trình duyệt gọi trực tiếp" },
+  { name: "Frankfurter", site: "frankfurter.dev", use: "Tỷ giá USD/KRW tham chiếu của ngân hàng trung ương (cập nhật mỗi ngày làm việc)", how: "Trình duyệt gọi trực tiếp" },
+  { name: "CoinGecko", site: "coingecko.com", use: "Vốn hóa toàn thị trường, độ thống trị BTC, tên coin, vốn hóa (dùng cả cho định giá P/F, P/S), khoảng cách tới đỉnh lịch sử", how: "Trình duyệt gọi trực tiếp" },
   { name: "alternative.me", site: "alternative.me", use: "Chỉ số Sợ hãi và Tham lam", how: "Trình duyệt gọi trực tiếp" },
-  { name: "Coin Metrics (bản cộng đồng)", site: "coinmetrics.io", use: "MVRV của Bitcoin để xác định giai đoạn chu kỳ", how: "Trình duyệt gọi trực tiếp" },
+  { name: "Coin Metrics (bản cộng đồng)", site: "coinmetrics.io", use: "MVRV, dòng tiền ra vào sàn, dự trữ trên sàn, địa chỉ hoạt động, phát hành, hash rate của BTC/ETH (trễ khoảng một ngày)", how: "Trình duyệt gọi trực tiếp" },
   { name: "DefiLlama", site: "defillama.com", use: "Phí và doanh thu giao thức, tổng cung stablecoin", how: "Ảnh chụp mỗi giờ" },
   { name: "GeckoTerminal", site: "geckoterminal.com", use: "Các pool DEX đang được chú ý", how: "Trình duyệt gọi trực tiếp" },
 ];

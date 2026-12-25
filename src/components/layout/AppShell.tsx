@@ -14,6 +14,8 @@ import { ALERT_LABELS, useLocal, type Alert } from "@/store/local";
 import { useLoadProgress, useRows, useSymbols, type LiveRow } from "@/data/market";
 import { useMounted } from "@/lib/useMounted";
 import { InstallBanner, OfflineBar, PwaRegister } from "@/components/pwa/InstallBanner";
+import { LiveBadge, UniverseStream } from "@/components/live";
+import { liveTick, useLiveVersion } from "@/data/stream";
 
 const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 
@@ -43,8 +45,9 @@ async function notify(title: string, body: string) {
   }
 }
 
-/** So các cảnh báo đang chờ với số liệu mới nhất; khớp thì đánh dấu và báo (chỉ chạy khi ứng dụng đang mở). */
-function useAlertWatcher(rows: LiveRow[]) {
+/** So các cảnh báo đang chờ với số liệu mới nhất (giá lấy từ luồng trực tiếp nếu có); khớp thì đánh dấu và báo. Chỉ chạy khi ứng dụng đang mở. */
+function AlertWatcher({ rows }: { rows: LiveRow[] }) {
+  const tick = useLiveVersion();
   const alerts = useLocal((s) => s.alerts);
   const fire = useLocal((s) => s.fireAlert);
   useEffect(() => {
@@ -54,14 +57,15 @@ function useAlertWatcher(rows: LiveRow[]) {
       if (a.firedAt) continue;
       const r = by.get(a.base);
       if (!r) continue;
-      const cur = a.kind.startsWith("price") ? r.price : a.kind.startsWith("funding") ? (r.d.funding === null ? null : r.d.funding * 100) : r.rating.score;
+      const cur = a.kind.startsWith("price") ? liveTick("fut", r.symbol)?.c ?? r.price : a.kind.startsWith("funding") ? (r.d.funding === null ? null : r.d.funding * 100) : r.rating.score;
       if (cur === null) continue;
       if (a.kind.endsWith("above") ? cur >= a.value : cur <= a.value) {
         fire(a.id, cur);
         void notify(`${APP_NAME}: ${a.base}`, `${ALERT_LABELS[a.kind].replace(" (%)", "")} ${alertValueText(a, a.value)} – hiện tại ${alertValueText(a, cur)}`);
       }
     }
-  }, [rows, alerts, fire]);
+  }, [rows, alerts, fire, tick]);
+  return null;
 }
 
 export const alertValueText = (a: Alert, v: number) => (a.kind.startsWith("price") ? `$${fmtPrice(v)}` : a.kind.startsWith("funding") ? fmtFunding(v / 100) : v.toFixed(0));
@@ -71,12 +75,13 @@ function Shell({ path, children }: { path: string; children: React.ReactNode }) 
   const mounted = useMounted();
   const { rows, state } = useRows();
   const progress = useLoadProgress();
-  useAlertWatcher(rows);
   const unseen = useLocal((s) => s.alerts.filter((a) => a.firedAt && !a.seen).length);
 
   return (
     <div className="flex min-h-[100dvh]">
       <PwaRegister />
+      <UniverseStream rows={rows} />
+      <AlertWatcher rows={rows} />
       {/* Sidebar (máy tính) */}
       <aside className={clsx("hidden md:flex flex-col bg-nav border-r border-border sticky top-0 h-screen transition-all", collapsed ? "w-16" : "w-60")}>
         <div className="flex items-center gap-2 px-3 h-14 border-b border-border">
@@ -119,6 +124,7 @@ function Shell({ path, children }: { path: string; children: React.ReactNode }) 
             </Link>
             <CoinSearch className="min-w-0 flex-1" />
             <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
+              {mounted && <LiveBadge />}
               {mounted && (
                 <button className="btn-ghost !px-2 text-xs text-muted" onClick={() => void state.refetch()} disabled={state.isFetching} title={state.data ? `Bảng điểm tính lúc ${new Date(state.data.asOf).toLocaleTimeString("vi-VN")}. Bấm để tính lại.` : "Tải dữ liệu"}>
                   <RefreshCw size={14} className={clsx(state.isFetching && "animate-spin")} />
@@ -149,11 +155,11 @@ function Shell({ path, children }: { path: string; children: React.ReactNode }) 
         {/* Thanh dưới (điện thoại) */}
         <div className="md:hidden fixed bottom-0 inset-x-0 z-40">
           <InstallBanner />
-          <nav className="bg-nav border-t border-border grid grid-cols-5 safe-bottom" aria-label="Điều hướng chính">
+          <nav className="bg-nav border-t border-border grid grid-cols-6 safe-bottom" aria-label="Điều hướng chính">
             {NAV.filter((n) => n.mobile).map((n) => {
               const Icon = n.icon;
               return (
-                <Link key={n.href} href={n.href} className={clsx("flex flex-col items-center justify-center gap-0.5 py-2 text-[11px]", isActive(n.href, path) ? "text-brand" : "text-muted")}>
+                <Link key={n.href} href={n.href} className={clsx("flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] leading-tight whitespace-nowrap", isActive(n.href, path) ? "text-brand" : "text-muted")}>
                   <Icon size={20} />
                   {n.label}
                 </Link>

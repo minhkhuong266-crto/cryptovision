@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 const subscribe = () => () => {};
 
@@ -15,4 +15,14 @@ export function useMounted(): boolean {
  */
 export function ClientOnly({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }): ReactNode {
   return useMounted() ? children : fallback;
+}
+
+/** Thời điểm hiện tại, tự cập nhật sau mỗi `everyMs` – để không gọi Date.now() trong lúc vẽ. */
+export function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
 }

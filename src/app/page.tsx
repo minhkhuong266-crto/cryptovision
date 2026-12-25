@@ -8,6 +8,7 @@ import { Badge, Card, Chg, CoinLink, Empty, ErrorBox, Explain, GradePill, Loadin
 import { Gauge, Sparkline } from "@/components/charts/Gauge";
 import { EChart, timeChart, type EChartsOption } from "@/components/charts/EChart";
 import { useFng, useGlobal, useHealth, useLoadProgress, useRows, type LiveRow } from "@/data/market";
+import { LiveBasis, LiveChg, LivePrice, LiveSpot } from "@/components/live";
 import { fetchDvol, fetchMvrv, fetchStable } from "@/data/sources";
 import { bulletin, cyclePhase } from "@/core/health";
 import { changeClass, fmt, fmtAgo, fmtFunding, fmtPct, fmtPrice, fmtUsd, fundingApr, scoreColor } from "@/lib/format";
@@ -120,8 +121,9 @@ export default function OverviewPage() {
 
         <div className="lg:col-span-2 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3">
-            <StatTile label="Bitcoin" value={btc ? `$${fmtPrice(btc.price)}` : "–"} sub={btc ? <Chg value={btc.chg24h} /> : null} />
-            <StatTile label="Ethereum" value={eth ? `$${fmtPrice(eth.price)}` : "–"} sub={eth ? <Chg value={eth.chg24h} /> : null} />
+            {[{ label: "Bitcoin", r: btc }, { label: "Ethereum", r: eth }].map(({ label, r }) => (
+              <StatTile key={label} label={`${label} · future`} value={r ? <LivePrice symbol={r.symbol} fallback={r.price} /> : "–"} sub={r ? <><LiveChg symbol={r.symbol} fallback={r.chg24h} /> · giao ngay <LiveSpot row={r} className="text-text" /> (<LiveBasis row={r} />)</> : null} />
+            ))}
             <StatTile label="Vốn hóa toàn thị trường" value={global.data ? fmtUsd(global.data.capUsd) : "–"} sub={global.data ? <Chg value={global.data.capChg24h} /> : global.isError ? "CoinGecko chưa trả lời" : null} />
             <StatTile label={<Explain term="Độ thống trị BTC" />} value={global.data ? `${fmt(global.data.btcDom, 1)}%` : "–"} sub={global.data ? `ETH ${fmt(global.data.ethDom, 1)}%` : null} />
             <StatTile label={<Explain term="Sợ hãi và Tham lam" />} value={fngNow ? fngNow.value : "–"} color={fngNow ? fngColor(fngNow.value) : undefined} sub={fngNow ? fngNow.label : fng.isError ? "chưa lấy được" : null} />

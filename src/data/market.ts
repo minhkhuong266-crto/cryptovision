@@ -14,9 +14,10 @@ import type { Num } from "@/core/indicators";
 import { idbGet, idbSet } from "./idb";
 import { pool } from "./http";
 import {
-  fetchCgMarkets, fetchFng, fetchGlobal, fetchKlines, fetchOiHist, fetchPremium, fetchSymbolMeta, fetchTickers,
+  fetchCgMarkets, fetchFng, fetchGlobal, fetchKlines, fetchOiHist, fetchPremium, fetchSpotPrices, fetchSymbolMeta, fetchTickers,
   type CgCoin, type OiPoint, type Premium, type SymbolMeta, type Ticker,
 } from "./sources";
+import { liveTick, spotRef } from "./stream";
 
 export const UNIVERSE_SIZE = 60;
 const FRESH_MS = 10 * 60_000;
@@ -168,22 +169,48 @@ export function useLive() {
   return { tickers: tickers.data, premium: premium.data };
 }
 
-export type LiveRow = CoinRow & { price: number };
+/** Giá giao ngay của mọi cặp USDT trên Binance – nền cho luồng trực tiếp và để biết coin nào có giao ngay. */
+export const useSpotPrices = () => useQuery({ queryKey: ["spot-prices"], queryFn: fetchSpotPrices, staleTime: 60_000, refetchInterval: 120_000, retry: 1 });
 
-/** Các dòng của vũ trụ với giá, % 24 giờ và funding mới nhất phủ lên trên. */
+/**
+ * price: giá hợp đồng future. spot: giá giao ngay quy về cùng đơn vị với hợp đồng (hợp đồng 1000PEPE thì đã nhân 1.000).
+ * spotSrc: "binance" = giá giao ngay Binance; "index" = giá chỉ số nhiều sàn (coin không có giao ngay trên Binance).
+ * basis: future đắt hơn (+) hay rẻ hơn (−) giao ngay bao nhiêu phần trăm.
+ */
+export type LiveRow = CoinRow & { price: number; spot: number | null; spotSymbol: string | null; spotMult: number; spotSrc: "binance" | "index" | null; basis: number | null; index: number | null };
+
+/** Phủ giá mới nhất (luồng trực tiếp nếu có, không thì số liệu gọi định kỳ) lên một dòng coin. */
+export function overlayLive(r: CoinRow, t: Ticker | undefined, p: Premium | undefined, spotMap: Map<string, number> | undefined): LiveRow {
+  const lf = liveTick("fut", r.symbol);
+  const price = lf?.c ?? t?.price ?? r.f.price;
+  const sr = spotMap ? spotRef(r.symbol, (s) => spotMap.has(s)) : null;
+  const index = p?.index ?? null;
+  let raw = sr ? liveTick("spot", sr.symbol)?.c ?? spotMap?.get(sr.symbol) ?? null : null;
+  // Cặp giao ngay đã ngừng giao dịch (giá đứng yên) hoặc trùng mã với một coin khác sẽ lệch xa giá chỉ số gộp nhiều sàn:
+  // lệch quá 5% thì không tin giá giao ngay Binance nữa, dùng giá chỉ số.
+  if (raw !== null && sr && index !== null && index > 0 && Math.abs((raw * sr.mult) / index - 1) > 0.05) raw = null;
+  const spot = raw !== null && sr ? raw * sr.mult : index;
+  return {
+    ...r, price,
+    chg24h: lf && lf.o > 0 ? (lf.c / lf.o - 1) * 100 : t?.chgPct ?? r.chg24h,
+    vol24h: lf?.q ?? t?.quoteVol ?? r.vol24h,
+    d: p && p.funding !== null ? { ...r.d, funding: p.funding } : r.d,
+    spot, spotSymbol: raw !== null && sr ? sr.symbol : null, spotMult: sr?.mult ?? 1, spotSrc: raw !== null ? "binance" : index !== null ? "index" : null,
+    basis: spot ? (price / spot - 1) * 100 : null, index,
+  };
+}
+
+/** Các dòng của vũ trụ với giá, % 24 giờ, funding và giá giao ngay mới nhất phủ lên trên. Giá nhảy từng giây: dùng các ô Live* trong components/live. */
 export function useRows(): { rows: LiveRow[]; universe: Universe | undefined; state: ReturnType<typeof useUniverse> } {
   const state = useUniverse();
   const { tickers, premium } = useLive();
+  const spot = useSpotPrices().data;
   const rows = useMemo<LiveRow[]>(() => {
     if (!state.data) return [];
-    return state.data.rows.map((r) => {
-      const t = tickers?.get(r.symbol), p = premium?.get(r.symbol);
-      return { ...r, price: t?.price ?? r.f.price, chg24h: t?.chgPct ?? r.chg24h, vol24h: t?.quoteVol ?? r.vol24h, d: p && p.funding !== null ? { ...r.d, funding: p.funding } : r.d };
-    });
-  }, [state.data, tickers, premium]);
+    return state.data.rows.map((r) => overlayLive(r, tickers?.get(r.symbol), premium?.get(r.symbol), spot));
+  }, [state.data, tickers, premium, spot]);
   return { rows, universe: state.data, state };
 }
-
 export const useGlobal = () => useQuery({ queryKey: ["global"], queryFn: fetchGlobal, staleTime: 5 * 60_000, refetchInterval: 10 * 60_000 });
 export const useFng = () => useQuery({ queryKey: ["fng"], queryFn: () => fetchFng(30), staleTime: 30 * 60_000 });
 

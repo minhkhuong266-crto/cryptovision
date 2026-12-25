@@ -10,7 +10,9 @@ import { Badge, Card, Chg, Empty, ErrorBox, Explain, GradePill, Loading, PageHea
 import { CandleChart, type Candle, type Overlay, type PriceLine } from "@/components/charts/CandleChart";
 import { DerivsPanel, LiquidationCard, hlName } from "@/components/coin/DerivsPanel";
 import { sma } from "@/core/indicators";
-import { useCoin, useLive } from "@/data/market";
+import { overlayLive, useCoin, useLive, useSpotPrices } from "@/data/market";
+import { CoinLivePrice } from "@/components/live";
+import { ProTools } from "@/components/coin/ProTools";
 import { fetchKlines, fetchProtocols, fetchWhales, type Interval } from "@/data/sources";
 import { fmt, fmtAgo, fmtPct, fmtPrice, fmtUsd, SIDE_COLORS } from "@/lib/format";
 import { useLocal } from "@/store/local";
@@ -33,7 +35,8 @@ function CoinInner() {
   const base = (params.get("s") || "BTC").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
   const symbol = `${base}USDT`;
   const coin = useCoin(base);
-  const { tickers } = useLive();
+  const { tickers, premium } = useLive();
+  const spotMap = useSpotPrices().data;
   const [iv, setIv] = useState<Interval>("1d");
   const kl = useQuery({ queryKey: ["klines", symbol, iv], queryFn: () => fetchKlines(symbol, iv, 499), staleTime: 60_000, refetchInterval: 120_000, enabled: !!coin.data });
   const whales = useQuery({ queryKey: ["whales"], queryFn: fetchWhales, staleTime: 10 * 60_000, retry: 0 });
@@ -46,10 +49,11 @@ function CoinInner() {
   const intraday = iv === "1h" || iv === "4h";
 
   // Các mảng dưới đây phải giữ nguyên tham chiếu giữa những lần cập nhật giá, nếu không biểu đồ sẽ bị dựng lại liên tục.
+  const shift = intraday ? -new Date().getTimezoneOffset() * 60 : 0; // nến trong ngày hiển thị theo giờ máy
+  const liveCandle = useMemo(() => ({ stream: `${symbol.toLowerCase()}@kline_${iv}`, shift }), [symbol, iv, shift]);
   const candles = useMemo<Candle[]>(() => {
-    const shift = intraday ? -new Date().getTimezoneOffset() * 60 : 0; // nến trong ngày hiển thị theo giờ máy
     return (kl.data ?? []).map((b) => ({ time: Math.floor(b[0] / 1000) + shift, open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] }));
-  }, [kl.data, intraday]);
+  }, [kl.data, shift]);
   const overlays = useMemo<Overlay[]>(() => {
     const close = (kl.data ?? []).map((b) => b[4]);
     return [{ name: "MA20", color: "#F5C542", values: sma(close, 20) }, { name: "MA50", color: "#388BFF", values: sma(close, 50) }, { name: "MA200", color: "#D946EF", values: sma(close, 200) }];
@@ -80,7 +84,8 @@ function CoinInner() {
   if (!row || !coin.data) return (<><PageHeader title={base} desc="Đang tải nến ngày và số liệu phái sinh…" /><Card><Loading rows={8} /></Card></>);
 
   const live = tickers?.get(symbol);
-  const price = live?.price ?? row.f.price, chg24h = live?.chgPct ?? row.chg24h;
+  const lr = overlayLive(row, live, premium?.get(symbol), spotMap);
+  const price = lr.price;
   const f = row.f, watched = watch.includes(base);
   const risk = signal?.entry && signal.stop ? (1 - signal.stop / signal.entry) * 100 : null;
   const whaleTotal = whaleView?.agg ? whaleView.agg.longUsd + whaleView.agg.shortUsd : 0;
@@ -95,11 +100,7 @@ function CoinInner() {
             <Badge className="bg-card-2 text-muted">{row.sector}</Badge>
             {row.rank && <Badge className="bg-card-2 text-muted">Vốn hóa hạng {row.rank}</Badge>}
           </div>
-          <div className="mt-1 flex flex-wrap items-baseline gap-3">
-            <span className="text-2xl md:text-3xl font-semibold num">${fmtPrice(price)}</span>
-            <span className="text-base"><Chg value={chg24h} /></span>
-            <span className="text-xs text-muted">24 giờ · hợp đồng vĩnh cửu Binance</span>
-          </div>
+          <CoinLivePrice row={lr} />
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={clsx("btn-ghost", watched && "!border-ref text-ref")} onClick={() => toggleWatch(base)}><Star size={15} fill={watched ? "currentColor" : "none"} /> {watched ? "Đang theo dõi" : "Theo dõi"}</button>
@@ -119,8 +120,8 @@ function CoinInner() {
         <StatTile label={<Explain term="RSI" />} value={fmt(f.rsi, 0)} sub={`Biến động ${fmt(f.atrPct, 1)}% mỗi ngày`} />
       </div>
 
-      <Card className="mt-3" title="Biểu đồ giá" subtitle="MA20 vàng · MA50 xanh · MA200 tím" right={<Tabs className="!border-0" tabs={INTERVALS} value={iv} onChange={setIv} />}>
-        {kl.isError ? <ErrorBox error={kl.error} onRetry={() => void kl.refetch()} /> : candles.length ? <CandleChart candles={candles} overlays={overlays} priceLines={priceLines} intraday={intraday} height={380} /> : <Loading rows={8} />}
+      <Card className="mt-3" title="Biểu đồ giá future" subtitle="Nến cuối chạy trực tiếp · MA20 vàng · MA50 xanh · MA200 tím" right={<Tabs className="!border-0" tabs={INTERVALS} value={iv} onChange={setIv} />}>
+        {kl.isError ? <ErrorBox error={kl.error} onRetry={() => void kl.refetch()} /> : candles.length ? <CandleChart candles={candles} overlays={overlays} priceLines={priceLines} intraday={intraday} height={380} live={liveCandle} /> : <Loading rows={8} />}
       </Card>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -164,6 +165,8 @@ function CoinInner() {
         <DerivsPanel row={row} oi={coin.data.oi} price={price} />
         <LiquidationCard bars={coin.data.bars} oiUsd={row.d.oiUsd} price={price} />
       </div>
+
+      <ProTools row={lr} bars={coin.data.bars} />
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card title="Ví lớn Hyperliquid đang cầm gì" subtitle={whaleView ? `Ảnh chụp ${fmtAgo(whaleView.asOf)} · 50 ví lãi lũy kế cao nhất` : undefined}>

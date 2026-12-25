@@ -93,7 +93,7 @@ export function ScoreBar({ value, max = 100, color, height = 6 }: { value: numbe
 /* ---------------------------------------------------------------- Tabs */
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { key: T; label: ReactNode }[]; value: T; onChange: (k: T) => void; className?: string }) {
   return (
-    <div className={clsx("flex gap-1 overflow-x-auto border-b border-border", className)}>
+    <div className={clsx("flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border", className)}>
       {tabs.map((t) => (
         <button key={t.key} onClick={() => onChange(t.key)} className={clsx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors", value === t.key ? "border-brand text-text font-semibold" : "border-transparent text-muted hover:text-text")}>
           {t.label}
@@ -137,6 +137,27 @@ const TERMS: Record<string, string> = {
   "Sức khỏe thị trường": "Điểm 0–100 gộp từ xu hướng Bitcoin, độ rộng thị trường, dòng tiền, phái sinh, tâm lý và biến động. Tính theo luật cố định.",
   Funding: "Phí mà bên mua (long) trả cho bên bán (short) mỗi 8 giờ trên hợp đồng vĩnh cửu. Dương cao nghĩa là bên mua đang dùng đòn bẩy nhiều; âm nghĩa là bên bán đang trả phí.",
   "Vị thế mở": "Tổng giá trị các hợp đồng phái sinh chưa đóng (open interest). Tăng cùng giá là có tiền mới vào theo xu hướng.",
+  "Giao ngay": "Giá mua bán coin thật (spot) trên Binance. Coin không có giao ngay trên Binance thì hiện giá chỉ số gộp từ nhiều sàn, chữ mờ hơn.",
+  "Chênh lệch future": "Giá hợp đồng future so với giá giao ngay. Dương là future đắt hơn (người mua chấp nhận trả thêm để dùng đòn bẩy), âm là future rẻ hơn (bên bán khống đang lấn át).",
+  CVD: "Cộng dồn (mua chủ động − bán chủ động). Đường đi lên là người mua chấp nhận khớp ngay giá chào bán nhiều hơn. So CVD giao ngay với CVD future để biết giá được đẩy bởi tiền thật hay bởi đòn bẩy.",
+  POC: "Point of Control – mức giá có giá trị giao dịch lớn nhất trong khoảng đang xem. Giá hay quay lại mức này và thường chững lại khi chạm nó.",
+  "Lệnh thanh lý": "Sàn tự đóng vị thế đòn bẩy khi tiền ký quỹ không còn đủ. Lệnh long bị thanh lý là sàn bán ra, lệnh short bị thanh lý là sàn mua vào – nên thanh lý dồn dập thường đẩy giá đi nhanh hơn.",
+  "Biến động kỳ vọng": "Mức biến động một năm mà giá quyền chọn đang ngầm định (IV), tính bằng %. Chia cho 19 thì ra gần đúng mức dao động một ngày mà thị trường đang chờ đợi.",
+  "Sổ lệnh": "Các lệnh mua và bán đang chờ khớp. Bên nào dày hơn ở gần giá hiện tại thì giá khó đi xuyên qua phía đó hơn; lệnh chờ có thể bị rút bất cứ lúc nào.",
+  "Max pain": "Mức giá mà tại ngày đáo hạn tổng số tiền người mua quyền chọn nhận được là ít nhất. Giá hay bị hút về gần mức này khi sát ngày đáo hạn, nhưng không phải lúc nào cũng vậy.",
+  "Put/Call": "Tỷ lệ quyền chọn bán so với quyền chọn mua. Trên 1 là thị trường mua bảo hiểm giảm giá nhiều hơn đặt cược tăng.",
+  Gamma: "Ước tính lượng mua bán mà nhà tạo lập thị trường quyền chọn phải thực hiện khi giá đổi 1%. Vùng dương thường kìm biến động, vùng âm thường khuếch đại biến động. Giả định nhà tạo lập bán quyền chọn mua và mua quyền chọn bán cho khách.",
+  "Kỳ hạn": "Giá hợp đồng future có ngày đáo hạn so với giá giao ngay, quy ra % mỗi năm. Dương cao là thị trường sẵn sàng trả nhiều để giữ vị thế mua.",
+  "Coinbase premium": "Giá Bitcoin trên Coinbase (USD, nhà đầu tư Mỹ) so với Binance (USDT). Dương là phía Mỹ đang mua mạnh hơn.",
+  "Kimchi premium": "Giá Bitcoin trên Upbit (Hàn Quốc) quy ra USDT so với Binance. Dương cao là nhà đầu tư nhỏ lẻ Hàn Quốc đang hưng phấn.",
+  "Dòng tiền ra vào sàn": "Lượng coin nạp vào trừ lượng rút khỏi các sàn tập trung mỗi ngày (Coin Metrics). Nạp ròng lớn thường là chuẩn bị bán; rút ròng là mang về ví cất giữ.",
+  "Dự trữ trên sàn": "Tổng số coin đang nằm trên các sàn tập trung. Giảm dần là nguồn cung sẵn sàng bán ít đi.",
+  "Giá thực hiện": "Giá vốn bình quân của mọi đồng coin đang lưu hành, tính theo giá lúc mỗi đồng di chuyển lần cuối. Giá thị trường dưới mức này nghĩa là phần lớn người giữ đang lỗ.",
+  Puell: "Doanh thu của thợ đào hôm nay chia cho trung bình 365 ngày. Dưới 0,5 trong lịch sử thường gần đáy (thợ đào kiệt sức), trên 4 thường gần đỉnh.",
+  Mayer: "Giá Bitcoin chia cho đường trung bình 200 ngày. Dưới 0,8 là rẻ so với xu hướng dài hạn, trên 2,4 trong lịch sử là quá nóng.",
+  "Pi Cycle": "So đường trung bình 111 ngày với 2 lần đường trung bình 350 ngày. Ba đỉnh chu kỳ trước, đường 111 ngày cắt lên trên đúng vài ngày quanh đỉnh.",
+  "P/F": "Vốn hóa chia cho tổng phí người dùng trả trong một năm (quy từ 30 ngày gần nhất). Càng thấp là giá càng rẻ so với mức sử dụng thật.",
+  "P/S": "Vốn hóa chia cho doanh thu giao thức giữ lại trong một năm (quy từ 30 ngày gần nhất). Giống P/S của cổ phiếu.",
   "Long/Short": "Tỷ lệ số tài khoản đang mua so với đang bán trên Binance. Quá lệch một phía thường là dấu hiệu đám đông đã đặt cược xong.",
   MVRV: "Vốn hóa thị trường chia cho vốn hóa thực hiện (giá vốn bình quân của mọi đồng Bitcoin). Dưới 1 là giá thấp hơn giá vốn toàn mạng; trên 3,2 trong lịch sử thường gần đỉnh.",
   DVOL: "Chỉ số biến động kỳ vọng 30 ngày của Bitcoin tính từ giá quyền chọn trên Deribit, theo % mỗi năm.",

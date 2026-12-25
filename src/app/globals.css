@@ -110,3 +110,10 @@ body {
 .table-base td { @apply px-3 py-2 border-b border-border/60 whitespace-nowrap; }
 .table-base tbody tr:hover { background: color-mix(in oklab, var(--card-2) 70%, transparent); }
 .skeleton { @apply animate-pulse rounded-md bg-card-2; }
+
+/* Giá trực tiếp: nháy xanh/đỏ một nhịp khi giá vừa đổi */
+@keyframes tick-up { 0% { color: var(--up); } 100% { color: inherit; } }
+@keyframes tick-down { 0% { color: var(--down); } 100% { color: inherit; } }
+.tick-up { animation: tick-up 0.9s ease-out; }
+.tick-down { animation: tick-down 0.9s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tick-up, .tick-down { animation: none; } }
