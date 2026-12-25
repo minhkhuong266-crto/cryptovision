@@ -1,0 +1,52 @@
+# Chụp phần dữ liệu quá nặng để điện thoại tự tải (ví lớn Hyperliquid, doanh thu giao thức, stablecoin)
+# rồi đẩy thành MỘT commit duy nhất lên nhánh `data`. Ứng dụng đọc các tệp JSON đó qua raw.githubusercontent.com.
+# Chỉ đọc dữ liệu công khai, không dùng khóa bí mật nào ngoài quyền ghi vào chính kho này.
+name: Chụp dữ liệu theo lịch
+
+on:
+  schedule:
+    - cron: "7 * * * *" # mỗi giờ, phút thứ 7 (GitHub có thể chạy trễ khi bận)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/snapshot.mjs"
+      - ".github/workflows/snapshot.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lấy ảnh chụp lần trước (để phần nào lỗi thì còn bản cũ)
+        run: |
+          mkdir -p "$RUNNER_TEMP/data"
+          if git fetch --quiet --depth=1 origin data 2>/dev/null; then
+            git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/data"
+          else
+            echo "Chưa có nhánh data – đây là lần chạy đầu."
+          fi
+      - name: Chụp dữ liệu
+        run: node scripts/snapshot.mjs "$RUNNER_TEMP/data"
+      - name: Đẩy lên nhánh data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/data"
+          rm -rf .git
+          printf '%s\n' "Ảnh chụp dữ liệu do workflow snapshot.yml tự sinh mỗi giờ. Không sửa tay – lần chạy sau sẽ ghi đè." > README.md
+          git init --quiet --initial-branch=data
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Ảnh chụp dữ liệu $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data

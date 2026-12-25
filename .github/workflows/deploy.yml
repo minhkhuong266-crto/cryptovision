@@ -1,0 +1,61 @@
+# Kiểm tra mã, dựng ứng dụng thành trang tĩnh và phát hành lên GitHub Pages -> link cài trên iPhone.
+# Bật một lần: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Phát hành ứng dụng lên GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/snapshot.yml"
+      - "scripts/snapshot.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - name: Kiểm tra quy tắc mã, kiểu và chạy kiểm thử
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+      - name: Dựng bản tĩnh
+        run: npm run build:pages
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # Ảnh chụp dữ liệu do workflow snapshot.yml đẩy lên nhánh `data` của chính kho này.
+          NEXT_PUBLIC_DATA_URL: https://raw.githubusercontent.com/${{ github.repository }}/data
+          BUILD_ID: ${{ github.sha }}
+          NEXT_TELEMETRY_DISABLED: "1"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
