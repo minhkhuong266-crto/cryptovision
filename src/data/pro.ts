@@ -82,6 +82,18 @@ export type WalletProfile = {
   fills: WalletFill[]; fillCount: number; fillSpanDays: number | null; realized: number; winRate: number | null; topCoins: { coin: string; usd: number; pnl: number }[];
 };
 
+/** Vị thế phái sinh đang mở của một ví ở dạng gọn (mã coin -> số lượng có dấu và giá trị) – một lượt hỏi nhẹ, dùng để so với lần đọc trước. */
+export async function fetchPerpPositions(address: string): Promise<{ accountUsd: number; positions: Record<string, { size: number; usd: number }> }> {
+  type St = { marginSummary?: { accountValue?: string }; assetPositions?: { position: { coin: string; szi: string; positionValue?: string } }[] };
+  const st = await postJson<St>("Hyperliquid", HL, { type: "clearinghouseState", user: address.trim().toLowerCase() });
+  const positions: Record<string, { size: number; usd: number }> = {};
+  for (const { position: p } of st.assetPositions ?? []) {
+    const size = Number(p.szi), usd = Math.abs(num(p.positionValue) ?? 0);
+    if (Number.isFinite(size) && size !== 0 && usd > 0) positions[p.coin] = { size, usd };
+  }
+  return { accountUsd: num(st.marginSummary?.accountValue) ?? 0, positions };
+}
+
 /** Vị thế đang mở, lịch sử tài sản và các lệnh khớp gần nhất (tối đa 2.000) của một địa chỉ – mọi thứ đều công khai trên chuỗi Hyperliquid. */
 export async function fetchWallet(address: string): Promise<WalletProfile> {
   const user = address.trim().toLowerCase();

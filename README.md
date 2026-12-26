@@ -13,7 +13,7 @@
 | **Trang coin** | Biểu đồ nến 1 giờ/4 giờ/ngày/tuần, điểm theo 6 tiêu chí, tín hiệu kèm mức vào – cắt lỗ – mục tiêu, funding và vị thế mở trên 4 sàn, long/short, vùng thanh lý ước tính, vị thế của ví lớn, doanh thu giao thức. **Công cụ nâng cao**: sổ lệnh (độ sâu, tường lệnh), CVD giao ngay so với future, vùng giá theo khối lượng (POC), lệnh lớn trực tiếp, kiểm chứng tín hiệu trên quá khứ |
 | **Phái sinh** | So sánh funding giữa Binance, Bybit, Hyperliquid; vị thế mở và cách đọc quan hệ giá – vị thế mở |
 | **Cao cấp** | Quyền chọn BTC/ETH (put/call, max pain, vị thế mở và gamma theo mức giá, biến động kỳ vọng theo kỳ hạn), đường cong kỳ hạn, Coinbase premium và Kimchi premium, on-chain BTC/ETH (ra vào sàn, dự trữ trên sàn, giá thực hiện, MVRV, Puell, hash rate), chỉ báo chu kỳ (Mayer, Pi Cycle, MA 200 tuần), thanh lý trực tiếp |
-| **Ví lớn** | 50 ví lãi nhiều nhất trên Hyperliquid đang cầm gì và vừa thay đổi gì, hồ sơ một ví bất kỳ, tổng cung stablecoin, pool DEX nổi bật, giao thức thu phí nhiều nhất, định giá P/F và P/S |
+| **Ví lớn** | 50 ví lãi nhiều nhất trên Hyperliquid đang cầm gì và vừa thay đổi gì, hồ sơ một ví bất kỳ, nhóm trader vốn nhỏ lãi đều (tín hiệu mở/đóng lệnh gần tức thời, so với nhóm ví lớn, kết quả từ lúc theo dõi kể cả người đã thua), tổng cung stablecoin, pool DEX nổi bật, giao thức thu phí nhiều nhất, định giá P/F và P/S |
 | **Danh mục** | Danh mục, danh sách theo dõi, cảnh báo giá/funding/điểm và sao lưu – tất cả lưu trên máy |
 
 ## Cách hoạt động

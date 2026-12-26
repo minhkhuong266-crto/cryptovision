@@ -8,7 +8,7 @@ const SOURCES: { name: string; site: string; use: string; how: string }[] = [
   { name: "Binance Spot", site: "binance.com", use: "Giá giao ngay để so với future, sổ lệnh giao ngay, mua bán chủ động (CVD giao ngay), nến dài hạn của Bitcoin cho chỉ báo chu kỳ", how: "Gọi trực tiếp; giá chạy qua luồng trực tiếp (WebSocket)" },
   { name: "Bybit", site: "bybit.com", use: "Funding và vị thế mở để so sánh giữa các sàn", how: "Trình duyệt gọi trực tiếp" },
   { name: "OKX", site: "okx.com", use: "Funding và vị thế mở để so sánh giữa các sàn", how: "Trình duyệt gọi trực tiếp" },
-  { name: "Hyperliquid", site: "hyperliquid.xyz", use: "Funding, vị thế mở; bảng xếp hạng, vị thế đang mở và thay đổi vị thế của các ví lớn; hồ sơ một ví bất kỳ (vị thế, đường tài sản, lệnh gần nhất)", how: "Trực tiếp (funding, hồ sơ ví) và ảnh chụp mỗi giờ (ví lớn)" },
+  { name: "Hyperliquid", site: "hyperliquid.xyz", use: "Funding, vị thế mở; bảng xếp hạng, vị thế đang mở và thay đổi vị thế của các ví lớn; hồ sơ một ví bất kỳ (vị thế, đường tài sản, lệnh gần nhất); nhóm trader vốn nhỏ lãi đều và vị thế của họ", how: "Trực tiếp (funding, hồ sơ ví, vị thế trader nhỏ mỗi phút) và ảnh chụp mỗi giờ (ví lớn, danh sách trader nhỏ)" },
   { name: "Deribit", site: "deribit.com", use: "DVOL; toàn bộ bảng quyền chọn BTC/ETH (put/call, max pain, gamma, biến động kỳ vọng) và giá các hợp đồng có kỳ hạn", how: "Trình duyệt gọi trực tiếp" },
   { name: "Coinbase", site: "coinbase.com", use: "Giá BTC/ETH theo USD để tính Coinbase premium", how: "Trình duyệt gọi trực tiếp" },
   { name: "Upbit", site: "upbit.com", use: "Giá BTC và USDT theo won để tính Kimchi premium", how: "Trình duyệt gọi trực tiếp" },

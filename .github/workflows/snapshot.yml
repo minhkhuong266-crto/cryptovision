@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "scripts/snapshot.mjs"
+      - "src/core/positions.mjs"
       - ".github/workflows/snapshot.yml"
 
 permissions:

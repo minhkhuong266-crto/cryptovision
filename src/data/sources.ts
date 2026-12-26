@@ -243,3 +243,31 @@ const snapshot = <T>(name: string) => getJson<T>("Ảnh chụp dữ liệu", `${
 export const fetchWhales = () => snapshot<WhaleSnapshot>("whales");
 export const fetchProtocols = () => snapshot<ProtocolSnapshot>("protocols");
 export const fetchStable = () => snapshot<StableSnapshot>("stablecoins");
+
+/** Vị thế của một trader nhỏ; size có dấu (dương = long) để ứng dụng tự so với lần đọc sau. */
+export type TraderPosition = WhalePosition & { size: number };
+/**
+ * Một trader trong nhóm vốn nhỏ lãi đều. since: lúc vào nhóm; sinceUsd: lãi lỗ từ lúc đó (không tính nạp rút);
+ * ddMonth: mức sụt giảm lớn nhất 30 ngày (0–1, ước tính); lev: tổng giá trị vị thế chia cho tài khoản.
+ * roiMonth, pnlMonth, pnlAll lấy từ bảng xếp hạng (tính cả coin giao ngay); perpMonth, perpAll là lãi lỗ riêng phần phái sinh.
+ */
+export type SmallTrader = {
+  address: string; name: string | null; since: number; joinAccountUsd: number; accountUsd: number;
+  roiMonth: number | null; pnlMonth: number | null; pnlWeek: number | null; pnlAll: number | null; volMonth: number | null;
+  perpMonth: number | null; perpAll: number | null;
+  ddMonth: number | null; bornAt: number | null; lev: number; upnl: number; sinceUsd: number; offBoard?: boolean; positions: TraderPosition[];
+};
+export type TraderSnapshot = {
+  asOf: number;
+  /** Số tài khoản trong bảng xếp hạng, số ứng viên qua vòng lọc thô, và tiêu chí chọn. */
+  scanned: number; pool: number; rule: string;
+  traders: SmallTrader[];
+  byCoin: WhaleSnapshot["byCoin"];
+  /** Thay đổi vị thế giữa các lần chụp (giữ 3 ngày). */
+  changes: WhaleChange[];
+  /** Người đã rời nhóm (giữ 60 ngày) – để kết quả chung không tự đẹp lên nhờ bỏ người thua. */
+  left: { address: string; name: string | null; since: number; leftAt: number; joinAccountUsd: number; sinceUsd: number }[];
+  /** Kết quả từ lúc theo dõi của mọi người từng vào nhóm, kể cả đã rời. */
+  track: { members: number; up: number; down: number; sumUsd: number; medianPct: number | null; since: number };
+};
+export const fetchTraders = () => snapshot<TraderSnapshot>("traders");
