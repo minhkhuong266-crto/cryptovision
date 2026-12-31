@@ -31,7 +31,7 @@ export function WalletModal({ address, name, onClose }: { address: string; name?
       {q.isError ? <ErrorBox error={q.error} onRetry={() => void q.refetch()} /> : !p ? <Loading rows={8} /> : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile label="Tài khoản phái sinh" value={fmtUsd(p.accountUsd)} sub={`đang mở ${fmtUsd(p.notionalUsd)} vị thế`} />
+            <StatTile label="Vốn cả tài khoản" value={fmtUsd(p.accountUsd)} sub={`phần phái sinh ${fmtUsd(p.perpUsd)} · đang mở ${fmtUsd(p.notionalUsd)} vị thế${p.subCount ? ` · chưa gồm ${p.subCount} ví con` : ""}`} />
             <StatTile label="Lãi lỗ 30 ngày" value={signed(p.pnlMonth)} valueClass={changeClass(p.pnlMonth)} sub={p.volMonth ? `giao dịch ${fmtUsd(p.volMonth)}` : null} />
             <StatTile label="Lãi lỗ lũy kế" value={signed(p.pnlAll)} valueClass={changeClass(p.pnlAll)} />
             <StatTile label="Lệnh đóng có lãi" value={p.winRate === null ? "–" : `${fmt(p.winRate, 0)}%`} sub={p.fillCount ? `trong ${fmt(p.fillCount)} lệnh khớp gần nhất${p.fillSpanDays ? ` (${spanText(p.fillSpanDays)})` : ""} · đã chốt ${signed(p.realized)}` : "chưa có lệnh khớp nào"} />
@@ -67,7 +67,7 @@ export function WalletModal({ address, name, onClose }: { address: string; name?
               </div>
             </div>
           </div>
-          <p className="mt-3 text-[11px] text-muted">Hyperliquid chỉ trả 2.000 lệnh khớp gần nhất (không tính lệnh giao ngay), nên tỷ lệ có lãi và phần đã chốt chỉ tính trên khoảng đó – với ví giao dịch tự động, khoảng đó có khi chỉ là vài phút. Lãi lỗ ở đây là của tài khoản phái sinh; ví có thể còn tài sản ở nơi khác mà ứng dụng không thấy.</p>
+          <p className="mt-3 text-[11px] text-muted">Hyperliquid chỉ trả 2.000 lệnh khớp gần nhất (không tính lệnh giao ngay), nên tỷ lệ có lãi và phần đã chốt chỉ tính trên khoảng đó – với ví giao dịch tự động, khoảng đó có khi chỉ là vài phút. Vốn tính cả phái sinh, coin giao ngay và HYPE đang khóa của đúng địa chỉ này; lãi lỗ thì chỉ của phần phái sinh. Danh sách ví lớn bên ngoài gộp thêm các ví con nên số có thể lớn hơn. Ví có thể còn tài sản ở nơi khác mà ứng dụng không thấy.</p>
         </>
       )}
     </Modal>

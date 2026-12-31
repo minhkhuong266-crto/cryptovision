@@ -76,8 +76,9 @@ export const isAddress = (s: string) => /^0x[0-9a-fA-F]{40}$/.test(s.trim());
 
 export type WalletPosition = { coin: string; side: "long" | "short"; usd: number; entry: number | null; pnl: number | null; leverage: number | null; liq: number | null };
 export type WalletFill = { t: number; coin: string; dir: string; price: number; usd: number; closedPnl: number };
+/** accountUsd: giá trị cả tài khoản của đúng địa chỉ này (phái sinh, giao ngay, HYPE đang khóa); perpUsd: riêng phần phái sinh; subCount: số ví con, không tính vào các số trên. */
 export type WalletProfile = {
-  address: string; accountUsd: number | null; notionalUsd: number; positions: WalletPosition[];
+  address: string; accountUsd: number | null; perpUsd: number | null; subCount: number; notionalUsd: number; positions: WalletPosition[];
   equity: [t: number, usd: number][]; pnlSeries: [t: number, usd: number][]; pnlMonth: number | null; pnlAll: number | null; volMonth: number | null;
   fills: WalletFill[]; fillCount: number; fillSpanDays: number | null; realized: number; winRate: number | null; topCoins: { coin: string; usd: number; pnl: number }[];
 };
@@ -100,10 +101,11 @@ export async function fetchWallet(address: string): Promise<WalletProfile> {
   type St = { marginSummary?: { accountValue?: string; totalNtlPos?: string }; assetPositions?: { position: { coin: string; szi: string; entryPx?: string; positionValue?: string; unrealizedPnl?: string; leverage?: { value?: number }; liquidationPx?: string | null } }[] };
   type Pf = [string, { accountValueHistory: [number, string][]; pnlHistory: [number, string][]; vlm: string }][];
   type Fill = { coin: string; px: string; sz: string; time: number; dir: string; closedPnl: string };
-  const [st, pf, fl] = await Promise.all([
+  const [st, pf, fl, subs] = await Promise.all([
     postJson<St>("Hyperliquid", HL, { type: "clearinghouseState", user }),
     postJson<Pf>("Hyperliquid", HL, { type: "portfolio", user }).catch(() => [] as Pf),
     postJson<Fill[]>("Hyperliquid", HL, { type: "userFills", user, aggregateByTime: true }).catch(() => [] as Fill[]),
+    postJson<unknown[] | null>("Hyperliquid", HL, { type: "subAccounts", user }).catch(() => null),
   ]);
   const positions: WalletPosition[] = (st.assetPositions ?? []).map(({ position: p }) => {
     const sz = Number(p.szi);
@@ -112,6 +114,9 @@ export async function fetchWallet(address: string): Promise<WalletProfile> {
   const win = (k: string) => pf.find((x) => x[0] === k)?.[1];
   const series = (h: [number, string][] | undefined): [number, number][] => (h ?? []).map(([t, v]) => [t, Number(v)] as [number, number]).filter((x) => Number.isFinite(x[1]));
   const lastOf = (h: [number, string][] | undefined) => (h && h.length ? Number(h[h.length - 1][1]) : null);
+  // Giá trị tài khoản lấy của CẢ tài khoản: nhiều ví để tiền ký quỹ ở phần giao ngay nên phần phái sinh chỉ là một mẩu. Lãi lỗ thì lấy riêng phần phái sinh.
+  const whole = win("allTime") ?? win("perpAllTime"), perpUsd = num(st.marginSummary?.accountValue);
+  const accountUsd = lastOf(win("day")?.accountValueHistory) ?? lastOf(whole?.accountValueHistory) ?? perpUsd;
   const all = win("perpAllTime") ?? win("allTime"), month = win("perpMonth") ?? win("month");
   // Bỏ lệnh giao ngay (mã dạng "@142") – hồ sơ này chỉ nói về tài khoản phái sinh.
   const fills: WalletFill[] = fl.filter((f) => !f.coin.startsWith("@")).map((f) => ({ t: f.time, coin: f.coin, dir: f.dir, price: Number(f.px), usd: Number(f.px) * Number(f.sz), closedPnl: Number(f.closedPnl) || 0 })).sort((a, b) => b.t - a.t);
@@ -124,8 +129,8 @@ export async function fetchWallet(address: string): Promise<WalletProfile> {
     by.set(f.coin, c);
   }
   return {
-    address: user, accountUsd: num(st.marginSummary?.accountValue), notionalUsd: num(st.marginSummary?.totalNtlPos) ?? 0, positions,
-    equity: series(all?.accountValueHistory), pnlSeries: series(all?.pnlHistory), pnlMonth: lastOf(month?.pnlHistory), pnlAll: lastOf(all?.pnlHistory), volMonth: month ? num(month.vlm) : null,
+    address: user, accountUsd, perpUsd, subCount: Array.isArray(subs) ? subs.length : 0, notionalUsd: num(st.marginSummary?.totalNtlPos) ?? 0, positions,
+    equity: series(whole?.accountValueHistory), pnlSeries: series(all?.pnlHistory), pnlMonth: lastOf(month?.pnlHistory), pnlAll: lastOf(all?.pnlHistory), volMonth: month ? num(month.vlm) : null,
     fills: fills.slice(0, 25), fillCount: fills.length, fillSpanDays: fills.length > 1 ? (fills[0].t - fills[fills.length - 1].t) / 86_400_000 : null,
     realized: closed.reduce((s, f) => s + f.closedPnl, 0), winRate: closed.length ? (closed.filter((f) => f.closedPnl > 0).length / closed.length) * 100 : null,
     topCoins: [...by.values()].sort((a, b) => b.usd - a.usd).slice(0, 6),

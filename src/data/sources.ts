@@ -219,7 +219,8 @@ export async function fetchTrendingPools(): Promise<Pool[]> {
 
 /* ------------------------------------------------------------------ Ảnh chụp do GitHub tính sẵn theo lịch (phần quá nặng cho điện thoại) */
 export type WhalePosition = { coin: string; side: "long" | "short"; usd: number; entry: number | null; leverage: number | null; pnl: number | null; liq: number | null };
-export type Whale = { address: string; name: string | null; accountUsd: number; pnlMonth: number | null; pnlAll: number | null; positions: WhalePosition[] };
+/** accountUsd: vốn cả tài khoản kể cả ví con (cùng phạm vi với pnlMonth, pnlAll); perpUsd: riêng tiền trong tài khoản phái sinh của ví chính (ảnh chụp cũ chưa có). */
+export type Whale = { address: string; name: string | null; accountUsd: number; perpUsd?: number; pnlMonth: number | null; pnlAll: number | null; positions: WhalePosition[] };
 export type WhaleSnapshot = {
   asOf: number;
   /** Số tài khoản trong bảng xếp hạng và tiêu chí chọn. */

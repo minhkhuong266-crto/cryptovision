@@ -93,13 +93,13 @@ function WhalesTab() {
       </Card>
       <WalletLookup onOpen={(address) => setProfile({ address })} />
       {profile && <WalletModal address={profile.address} name={profile.name} onClose={() => setProfile(null)} />}
-      <Card className="mt-3" title="Từng ví" subtitle="Bấm tên ví để xem hồ sơ · địa chỉ ví là dữ liệu công khai trên chuỗi của Hyperliquid">
+      <Card className="mt-3" title="Từng ví" subtitle="Bấm tên ví để xem hồ sơ · vốn và lãi tính cả ví con, coin giao ngay; vị thế là của ví chính · dữ liệu công khai trên Hyperliquid">
         <div className="space-y-3">
           {d.whales.map((w: Whale) => (
             <div key={w.address} className="border-b border-border/60 pb-3 last:border-0 last:pb-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                 <button className="text-left font-medium hover:text-brand" onClick={() => setProfile({ address: w.address, name: w.name })}>{w.name ?? short(w.address)}{w.name && <span className="ml-2 text-xs text-muted">{short(w.address)}</span>}</button>
-                <span className="text-xs text-muted num">Tài khoản {fmtUsd(w.accountUsd)} · lãi tháng <span className={(w.pnlMonth ?? 0) >= 0 ? "t-up" : "t-down"}>{fmtUsd(w.pnlMonth)}</span> · lũy kế {fmtUsd(w.pnlAll)}</span>
+                <span className="text-xs text-muted num" title={w.perpUsd === undefined ? undefined : `Riêng tiền trong tài khoản phái sinh của ví chính: ${fmtUsd(w.perpUsd)}`}>Vốn {fmtUsd(w.accountUsd)} · lãi tháng <span className={(w.pnlMonth ?? 0) >= 0 ? "t-up" : "t-down"}>{fmtUsd(w.pnlMonth)}</span> · lũy kế {fmtUsd(w.pnlAll)}</span>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {w.positions.map((p) => (

@@ -97,7 +97,7 @@ async function whales() {
   const perf = (row, window) => num(row.windowPerformances?.find(([w]) => w === window)?.[1]?.pnl);
   const candidates = rows
     .filter((r) => (num(r.accountValue) ?? 0) >= MIN_ACCOUNT_USD)
-    .map((r) => ({ address: r.ethAddress, name: r.displayName ?? null, pnlMonth: perf(r, "month"), pnlAll: perf(r, "allTime") }))
+    .map((r) => ({ address: r.ethAddress, name: r.displayName ?? null, accountUsd: num(r.accountValue), pnlMonth: perf(r, "month"), pnlAll: perf(r, "allTime") }))
     .sort((a, b) => (b.pnlAll ?? 0) - (a.pnlAll ?? 0))
     .slice(0, CANDIDATES);
 
@@ -126,7 +126,9 @@ async function whales() {
       if (p.side === "long") { agg.longUsd += p.usd; agg.longs += 1; } else { agg.shortUsd += p.usd; agg.shorts += 1; }
       byCoin.set(p.coin, agg);
     }
-    out.push({ address: c.address, name: c.name, accountUsd: num(st.marginSummary?.accountValue) ?? 0, pnlMonth: c.pnlMonth, pnlAll: c.pnlAll, positions: positions.slice(0, 8).map((p) => ({ coin: p.coin, side: p.side, usd: p.usd, entry: p.entry, leverage: p.leverage, pnl: p.pnl, liq: p.liq })) });
+    // Vốn lấy từ bảng xếp hạng: gồm cả coin giao ngay, HYPE đang khóa và các ví con – cùng phạm vi với hai cột lãi.
+    // marginSummary chỉ là phần tiền nằm trong tài khoản phái sinh của ví chính, thường nhỏ hơn vốn thật nhiều lần.
+    out.push({ address: c.address, name: c.name, accountUsd: c.accountUsd ?? 0, perpUsd: num(st.marginSummary?.accountValue) ?? 0, pnlMonth: c.pnlMonth, pnlAll: c.pnlAll, positions: positions.slice(0, 8).map((p) => ({ coin: p.coin, side: p.side, usd: p.usd, entry: p.entry, leverage: p.leverage, pnl: p.pnl, liq: p.liq })) });
   }
   if (!out.length) throw new Error("không ví nào trong nhóm đầu bảng đang có vị thế");
   const round = (a) => ({ ...a, longUsd: Math.round(a.longUsd), shortUsd: Math.round(a.shortUsd) });
